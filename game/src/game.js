@@ -238,6 +238,7 @@ function gameOver() {
   Game.over = true;
   Game.finalScore = Game.score;
   Game.best = Math.max(Game.best, Game.score);
+  Game.waveBanner = 0; // never let the wave banner bleed through the panel
   explode(player.x, player.y, '#39ff6a', true);
   Game.shake = 22;
   sfx.over();
@@ -250,7 +251,7 @@ function fireBullet() {
   bullets.push({
     x: player.x + Math.cos(a) * 20, y: player.y + Math.sin(a) * 20,
     vx: Math.cos(a + rand(-spread, spread)) * 720, vy: Math.sin(a + rand(-spread, spread)) * 720,
-    life: 0.9, r: 4,
+    life: 1.1, r: 4,
   });
   sfx.shoot();
 }
@@ -678,13 +679,13 @@ function drawEnemies() {
       ctx.fillText('ELITE', 0, -e.r - 18);
     }
     ctx.restore();
-    // HP bar for tough enemies
+    // HP bar for tough enemies — below the enemy, clear of the ELITE label
     if (e.maxHp > 2) {
       const w = e.r * 1.7;
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillRect(e.x - w / 2, e.y - e.r - 12, w, 5);
+      ctx.fillRect(e.x - w / 2, e.y + e.r + 8, w, 5);
       ctx.fillStyle = e.color;
-      ctx.fillRect(e.x - w / 2, e.y - e.r - 12, w * (e.hp / e.maxHp), 5);
+      ctx.fillRect(e.x - w / 2, e.y + e.r + 8, w * (e.hp / e.maxHp), 5);
     }
   }
   ctx.shadowBlur = 0;
@@ -986,15 +987,27 @@ function seedCombat(wave, nChaser, nSpinner, nShooter, nElite, score, combo) {
   Game.shake = 4;
   // let the simulation run a little so bullets travel and enemies close in
   for (let i = 0; i < 45; i++) update(1 / 60);
+  // fresh fan volley + bursts right at the end, so the first frames after
+  // load are at peak density; the demo ship keeps its lives for the shot
+  player.invuln = 5;
+  for (let i = 0; i < 9; i++) {
+    player.angle = (i / 9) * TAU + 0.2;
+    fireBullet();
+  }
+  spawnParticles(CX - 220, CY - 120, '#ff2fd6', 24, 300, 0.9, 3.5);
+  spawnParticles(CX + 240, CY + 110, '#22e6ff', 24, 300, 0.9, 3.5);
+  spawnParticles(player.x + 60, player.y - 80, '#ffe95e', 18, 260, 0.8, 3);
+  addFloater(CX - 220, CY - 150, '+600', '#ff2fd6', 20);
+  addFloater(CX + 240, CY + 80, 'COMBO x5', '#ffffff', 24);
 }
 
 function setupDemo() {
   const d = Game.demo;
   if (!d) return;
   if (d === 'wave3') {
-    seedCombat(3, 9, 5, 4, 0, 12450, 16);
+    seedCombat(3, 12, 7, 6, 0, 12450, 16);
   } else if (d === 'action') {
-    seedCombat(4, 11, 6, 5, 0, 23800, 24);
+    seedCombat(4, 13, 7, 6, 0, 23800, 24);
     Game.waveBanner = 0;
   } else if (d === 'boss' || d === 'elite') {
     seedCombat(5, 6, 3, 3, 1, 31200, 20);
@@ -1050,3 +1063,6 @@ function frame(now) {
 
 setupDemo();
 requestAnimationFrame(frame);
+
+// Minimal debug handle for playtesting (read-only state inspection).
+window.__neon = { Game, player, enemies, bullets, ebullets, shards, startGame };
